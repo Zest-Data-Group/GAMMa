@@ -412,7 +412,14 @@ run_gap_analysis <- function(all_data, dist_km, method = c("buffer", "hull"),
 
   report(0.4, "Clipping to land...")
   land_proj <- terra::project(land, terra::crs(v_buffer))
-  v_clipped <- terra::intersect(v_buffer, land_proj)
+  # Dissolve the buffers by type BEFORE clipping, so the land layer is
+  # intersected with at most two polygons (G and H) instead of one per record.
+  # Clipping per record was over 80% of the run time at 1,000 records (T-09).
+  # Nothing downstream needs per-record buffers: GRSex dissolves them anyway,
+  # ERSex only asks which ecoregions the G area touches, and the map draws one
+  # shape per type.
+  v_dissolved <- terra::aggregate(v_buffer[, "processing_type"], by = "processing_type")
+  v_clipped <- terra::intersect(v_dissolved, land_proj)
   gBuff <- v_clipped[v_clipped$processing_type == "G", ]
   hBuff <- v_clipped[v_clipped$processing_type == "H", ]
 

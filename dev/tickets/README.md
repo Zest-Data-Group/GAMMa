@@ -4,7 +4,10 @@ Local work items derived from `dev/specs/critical-fixes.md` (audit:
 `BUG_AUDIT_2026-10-17.md`). Not mirrored to GitHub.
 
 Execute in this order. Each ticket runs on its own branch cut from `dev` and is
-merged back only when `Rscript tests/testthat.R` passes in full. Update the
+merged back only when `Rscript tests/testthat.R` passes in full. Exception:
+T-06, T-07, T-08, the CI change and T-09 (2026-11-25) are stacked, each cut
+from the one before, because they all append to the same lines of
+`CHANGELOG.md` and this table. Merging a branch brings in those below it. Update the
 Status line in the ticket file and append to its Notes section as you go.
 
 | Ticket | Audit | Branch | Status |
@@ -18,6 +21,8 @@ Status line in the ticket file and append to its Notes section as you go.
 | [T-06 GBIF pipeline](T-06-gbif-pipeline.md) | M-3, M-4, M-5, L-5, L-6, L-13 | `fix/t06-gbif-pipeline` | done |
 | [T-07 Upload robustness](T-07-upload-robustness.md) | H-1, M-2, L-2, L-3, L-14 | `fix/t07-upload-robustness` | done |
 | [T-08 UI state](T-08-ui-state.md) | M-6, M-7, M-8, M-10, L-7, L-8 | `fix/t08-ui-state` | done |
+| CI on `dev` (no ticket file) | L-1 | `chore/t10-ci-dev` | done |
+| [T-09 Land-clip speed-up](T-09-land-clip-speed.md) | review 4.1 | `perf/t09-land-clip` | done, hold for T-04 |
 
 ## Executing a ticket (for an agent)
 

@@ -73,6 +73,9 @@ citation and the report filename. Tag releases in git as `vX.Y.Z`.
   clear when the dataset empties, and Run Gap Analysis says so when there is
   nothing to analyse. Banner and footer icons now render (T-08, audit M-6,
   M-7, M-8, M-10, L-7, L-8).
+- Gap analysis: buffers are dissolved by type before being clipped to land,
+  which makes a run about 13 times faster at 1,000 records (3.7 s to 0.3 s).
+  Buffer-method scores are unchanged within 1e-5 (T-09).
 
 ## 1.1.0 (2026-09-23, deployed to shinyapps.io GAMMA_dev)
 
