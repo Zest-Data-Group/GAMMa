@@ -1,6 +1,6 @@
 # T-04: Hull-method G area is wrong because hull edges are planar but areas are geodesic
 
-Status: todo
+Status: done, on branch, not merged (GitHub #75)
 Branch: `fix/t04-hull-geodesic-area` (from `dev`)
 Spec: not yet grilled; found while executing T-03 (see its Notes)
 Audit: not in `BUG_AUDIT_2026-10-17.md`; pre-existing, hull method only
@@ -43,10 +43,10 @@ makes every case agree within 0.2% and raises the small-Magnolia model area to
 
 ## Acceptance (draft)
 
-- [ ] Eastern US case above reports G within 1% of 5,209 km² and GRS > 0.
-- [ ] Small Magnolia hull at 50 km reports G within 1% of 10,658 km².
-- [ ] Buffer-method golden values unchanged.
-- [ ] `Rscript tests/testthat.R` FAIL 0.
+- [x] Eastern US case above reports G within 1% of 5,209 km² and GRS > 0.
+- [x] Small Magnolia hull at 50 km reports G within 1% of 10,658 km².
+- [x] Buffer-method golden values unchanged.
+- [x] `Rscript tests/testthat.R` FAIL 0.
 
 ## Files
 
@@ -56,4 +56,28 @@ makes every case agree within 0.2% and raises the small-Magnolia model area to
 
 ## Notes
 
-(append here while executing)
+2026-12-08. Implemented candidate fix 3 (both), on `fix/t04-hull-geodesic-area`.
+
+- `convex_hull_range()` adds a vertex every `HULL_DENSIFY_DEG` (0.05) degrees
+  along the hull edges before clipping to land. 0.05 and 0.02 give the same
+  areas to within 1 km2 on every case below; 0.05 keeps the polygon smaller.
+- `GRSex()` takes an optional `gBuffers`; the hull branch passes the G buffers
+  clipped to the hull and the G area is measured from them directly. The
+  buffer method still subtracts, so its numbers are untouched.
+
+| Case | model km2 before / after | G km2 before / after | GRS before / after |
+|---|---|---|---|
+| Eastern US hull, 50 km | 358,554 / 359,604 | 0 / 5,219 | 0 / 1.45 |
+| Small Magnolia fixture, 50 km | 2,109,402 / 2,267,542 | 7,307 / 10,659 | 0.35 / 0.47 |
+| Two-hemisphere fixture, 50 km | 2,265,686 / 2,187,907 | 0 / 10,681 | 0 / 0.49 |
+| Magnolia fraseri, 200 GBIF records, 50 km | 3,157,997 / 3,579,242 | 35,673 / 37,228 | 1.13 / 1.04 |
+
+Hull-method scores change for every dataset: the range area moves by up to
+about 13% and the G area is no longer understated. The hull step takes under
+0.1 s in all four cases.
+
+`Rscript tests/testthat.R`: FAIL 0 | WARN 3 | SKIP 0 | PASS 652 (17 new
+expectations in `test-gap_metrics.R`, which failed before the change).
+
+Not done here: the acceptance box for the buffer goldens is covered by the
+existing golden test (61.924207, unchanged). T-09 can be re-read against this.

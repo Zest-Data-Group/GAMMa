@@ -285,3 +285,65 @@ test_that("convex hull range away from the antimeridian is unchanged (Fiji shape
   expect_equal(r$grs$`Area of model km2`, 26409, tolerance = 0.01)   # audit C-1 control value
 })
 
+
+# T-04 (#75): terra measures every polygon edge as a geodesic, but the hull's
+# edges are straight lines in lon/lat. Without extra vertices along those edges
+# the hull area is off by up to about 13% and the conserved (G) area, which was
+# found by subtraction, could come out too small or clamp to 0. The reference
+# values are the G buffers clipped to land and to the hull, measured directly.
+g_area_drawn <- function(r) {
+  g <- r$sf_buffers[r$sf_buffers$processing_type == "G", ]
+  sum(terra::expanse(terra::vect(g), unit = "km"))
+}
+
+test_that("hull method reports the G area when a G buffer sits on a long hull edge (eastern US)", {
+  L <- gap_layers()
+  east <- hull_fixture(c(-84, -80, -75, -90, -70), c(35, 40, 38, 33, 42), c("G", "H", "G", "H", "G"))
+  r <- run_gap_analysis(east, 50, method = "hull", land = L$land, ecoRegions = L$eco)
+  expect_equal(r$grs$`G buffer areas in model km2`, 5209, tolerance = 0.01)
+  expect_equal(r$grs$`Area of model km2`, 359604, tolerance = 1e-3)
+  expect_gt(r$grs$`GRS exsitu`, 0)
+  expect_equal(r$grs$`GRS exsitu`, 1.451, tolerance = 1e-2)
+})
+
+test_that("hull method G area matches the drawn G buffers (small Magnolia, two hemispheres)", {
+  L <- gap_layers()
+  d <- load_fixture_dataset("Magnolia_acuminata_data_small.csv")
+  r <- run_gap_analysis(d, 50, method = "hull", land = L$land, ecoRegions = L$eco)
+  expect_equal(r$grs$`G buffer areas in model km2`, 10658, tolerance = 0.01)
+  expect_equal(r$grs$`Area of model km2`, 2267542, tolerance = 1e-3)
+  expect_equal(r$grs$`G buffer areas in model km2`, g_area_drawn(r), tolerance = 1e-3)
+
+  two <- hull_fixture(c(-84, -80, -75, 138, 140, 142), c(35, 40, 38, 35, 37, 40), c("G", "H", "G", "H", "G", "H"))
+  r2 <- run_gap_analysis(two, 50, method = "hull", land = L$land, ecoRegions = L$eco)
+  expect_equal(r2$grs$`G buffer areas in model km2`, 10683, tolerance = 0.01)
+  expect_equal(r2$grs$`G buffer areas in model km2`, g_area_drawn(r2), tolerance = 1e-3)
+  expect_gt(r2$grs$`GRS exsitu`, 0)
+})
+
+test_that("hull edges carry intermediate vertices so their measured area is that of the drawn shape", {
+  L <- gap_layers()
+  v <- terra::vect(cbind(c(-84, -80, -75, -90, -70), c(35, 40, 38, 33, 42)), crs = "EPSG:4326")
+  land <- terra::project(L$land, "EPSG:4326")
+  h <- convex_hull_range(v, land)
+  # the bare five-vertex hull measures differently; that difference is the bug
+  bare <- terra::intersect(terra::convHull(v), land) |> terra::aggregate()
+  expect_gt(abs(terra::expanse(h, unit = "km") - terra::expanse(bare, unit = "km")), 500)
+  # finer spacing does not change the area: the measurement has converged
+  finer <- terra::intersect(terra::densify(terra::convHull(v), HULL_DENSIFY_DEG / 5, flat = TRUE), land) |> terra::aggregate()
+  expect_equal(terra::expanse(h, unit = "km"), terra::expanse(finer, unit = "km"), tolerance = 1e-5)
+})
+
+test_that("GRSex measures supplied G buffers directly instead of by subtraction", {
+  sq <- function(x0, x1) terra::vect(sprintf("POLYGON ((%s 0, %s 0, %s 1, %s 1, %s 0))", x0, x1, x1, x0, x0), crs = "EPSG:4326")
+  model <- sq(0, 4); g <- sq(0, 1)
+  direct <- GRSex(allBuffers = model, outsideGBuffers = terra::erase(model, g), gBuffers = g)
+  expect_equal(direct$`G buffer areas in model km2`, terra::expanse(g, unit = "km"), tolerance = 1e-9)
+  expect_equal(direct$`GRS exsitu`, 25, tolerance = 1e-3)
+  # an outside-G polygon that measures larger than the model no longer zeroes the score
+  expect_gt(GRSex(allBuffers = model, outsideGBuffers = sq(0, 5), gBuffers = g)$`GRS exsitu`, 0)
+  # no G buffers inside the model: zero, not an error
+  expect_equal(GRSex(allBuffers = model, outsideGBuffers = model, gBuffers = g[0, ])$`GRS exsitu`, 0)
+  # without gBuffers the original subtraction is unchanged (buffer method)
+  expect_equal(GRSex(allBuffers = model, outsideGBuffers = terra::erase(model, g))$`GRS exsitu`, 25, tolerance = 1e-3)
+})
