@@ -92,3 +92,11 @@ To run in a container: `docker build -t gamma . && docker run --rm -p 3838:3838 
 `.dockerignore` keeps the test fixtures and local cruft out of the image.
 
 Set the version shown in the footer by editing `VERSION`.
+
+## Licence
+
+The code in this repository is released under the GNU General Public License,
+version 3 (see `LICENSE`). The bundled data layers (`appData/*.gpkg`,
+`appData/*.parquet`) and the photographs and logos in `www/` are not covered by
+it; they keep the terms of their original sources. Records downloaded from GBIF
+carry the licence of each contributing dataset.

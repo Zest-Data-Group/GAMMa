@@ -7,6 +7,9 @@ citation and the report filename. Tag releases in git as `vX.Y.Z`.
 
 ## 1.2.0 (2026-12-08)
 
+- Licence: the code is released under GPL-3 (`LICENSE`). The footer says so
+  in place of "All rights reserved". Bundled data layers and photographs keep
+  their own terms.
 - Release: `APP_URL` (the address in the About-page citation) points at the
   primary endpoint, `https://atlantabg.shinyapps.io/GAMMA/`. The deploy script
   targets the `GAMMA_dev2` test app unless another app name is passed.
