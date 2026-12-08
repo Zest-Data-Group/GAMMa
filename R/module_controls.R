@@ -1,3 +1,12 @@
+# Small info icon used in option labels, and a radio-choice label with its own
+# tooltip (#66). bslib::tooltip() needs a single tag to attach to.
+gbif_info_icon <- function() {
+  icon("circle-info", class = "ms-1 text-muted", style = "font-size: 0.85em;")
+}
+gbif_choice_label <- function(label, tip) {
+  bslib::tooltip(tags$span(label, gbif_info_icon()), tip)
+}
+
 # CONTROLS UI ----------------------------------------------------------------------
 controlsModuleUI <- function(id) {
   ns <- NS(id)
@@ -48,7 +57,7 @@ controlsModuleUI <- function(id) {
           sliderInput(
             ns("gbif_limit"),
             "Max Occurrences",
-            min = 0,
+            min = 50,   # 0 made the download return nothing with a misleading message (audit L-6)
             max = 1000,
             value = 200,
             step = 50,
@@ -67,12 +76,20 @@ controlsModuleUI <- function(id) {
                 # Add tooltip and info icon to the accordion header
                 title = bslib::tooltip(
                   tags$span("Advanced options ", icon("circle-info", class = "ms-1 text-muted", style = "font-size: 0.85em;")),
-                  paste("With none of these set, the app asks GBIF for exactly the number of records on the slider",
-                        "(all living specimens first, then reference records in GBIF's order) - the fastest download.",
-                        "Setting a date filter, excluding iNaturalist, or choosing another reference selection",
-                        "switches to a larger download pool that is filtered and sampled in the app, which is slower.")
+                  paste("Two kinds of option. The 'Download pool' options change how records are requested:",
+                        "with none set, the app asks GBIF for exactly the number on the slider (living specimens first,",
+                        "then reference records in GBIF's order), the fastest download. A date filter, excluding iNaturalist,",
+                        "or a selection method other than GBIF order downloads a larger pool that is filtered and sampled",
+                        "in the app, which is slower. The 'Name checks' apply to the records in either case and do not",
+                        "change how the download is made.")
                 ),
                 value = "panel_gbif_advanced",
+
+                # Options that change HOW the download is made. Any of these
+                # switches from the exact (standard) download to the oversampled
+                # pool that is filtered and sampled in the app; see
+                # gbif_is_standard_request() in R/gbif_functions.R (#65).
+                tags$div(class = "gbif-option-group", "Download pool"),
 
                 bslib::tooltip(
                   checkboxInput(
@@ -80,7 +97,7 @@ controlsModuleUI <- function(id) {
                     "Apply date filter",
                     value = FALSE
                   ),
-                  "Select or enter a specific date range of interest."
+                  "Keep only records whose event date falls in the range. Uses the larger download pool."
                 ),
 
                 conditionalPanel(
@@ -100,8 +117,50 @@ controlsModuleUI <- function(id) {
                     "Exclude iNaturalist records",
                     value = FALSE
                   ),
-                  "Removes all records originally collected through iNaturalist."
+                  "Removes all records originally collected through iNaturalist. Uses the larger download pool."
                 ),
+
+                # One tooltip per choice (#66). Living specimens (G) are always
+                # taken first whatever the method; it only decides the H records.
+                radioButtons(
+                  ns("reference_selection"),
+                  label = bslib::tooltip(
+                    tags$span("Reference record selection", gbif_info_icon()),
+                    paste("How reference (H) records are chosen. Living specimens (G) are always taken first,",
+                          "up to the slider. Any choice other than GBIF order uses the larger download pool.")
+                  ),
+                  choiceNames = list(
+                    gbif_choice_label(
+                      "GBIF order (fastest)",
+                      paste("Requests only the records needed and keeps them in the order GBIF returns them.",
+                            "That order is GBIF's own and is not sorted by date, although for many taxa it is",
+                            "close to most-recent-first.")
+                    ),
+                    gbif_choice_label(
+                      "Most recent first",
+                      paste("Downloads the larger pool, then keeps the reference records with the latest event",
+                            "dates (day precision; undated records last). Usually overlaps heavily with GBIF order",
+                            "but is not identical, and takes about twice as long.")
+                    ),
+                    gbif_choice_label(
+                      "Random",
+                      "Downloads the larger pool and takes a random sample of the reference records. Differs on every run."
+                    ),
+                    gbif_choice_label(
+                      "Spatially spread",
+                      paste("Downloads the larger pool, then picks reference records as far apart from each other",
+                            "as possible, starting from the most recent, so the set covers the taxon's range",
+                            "rather than its best-sampled corner.")
+                    )
+                  ),
+                  choiceValues = c("gbif", "recent", "random", "spatial"),
+                  selected = "gbif"
+                ),
+
+                # Checks applied to the downloaded records in EITHER mode. They do
+                # not change the download; in standard mode rejected rows are
+                # replaced by paging further (#65).
+                tags$div(class = "gbif-option-group", "Name checks (either download)"),
 
                 bslib::tooltip(
                   checkboxInput(
@@ -109,7 +168,7 @@ controlsModuleUI <- function(id) {
                     "Require scientific name match",
                     value = TRUE
                   ),
-                  "Keep only records whose GBIF-interpreted scientific name is the selected taxon (a species selection also accepts its subspecies and varieties). GBIF's backbone matching can assign a record to a different name than the one on the label; this check drops those records instead of counting them."
+                  "Keep only records whose GBIF-interpreted scientific name is the selected taxon (a species selection also accepts its subspecies and varieties). GBIF's backbone matching can assign a record to a different name than the one on the label; this check drops those records instead of counting them. Does not change how the download is made."
                 ),
 
                 bslib::tooltip(
@@ -118,22 +177,7 @@ controlsModuleUI <- function(id) {
                     "Include taxonomic synonyms",
                     value = FALSE # FALSE means synonyms are excluded by default
                   ),
-                  "Toggle to bring \"accepted synonyms\" back into the pull. When unchecked (default), synonyms are removed and you may need to adjust the download size to get the correct number of features."
-                ),
-
-                bslib::tooltip(
-                  radioButtons(
-                    ns("reference_selection"),
-                    "Reference record selection",
-                    choices = c(
-                      "GBIF order (fastest)" = "gbif",
-                      "Most recent first" = "recent",
-                      "Random" = "random",
-                      "Spatially spread" = "spatial"
-                    ),
-                    selected = "gbif"
-                  ),
-                  "How reference (H) records are chosen. Living specimens (G) are always taken first. \"GBIF order\" requests only the records needed and takes them as GBIF returns them. The other methods download a larger pool first and then pick the most recent records, a random sample, or records spread across the taxon's range."
+                  "Also keep records GBIF filed under a synonym of the selected taxon (a name GBIF resolves to it). When unchecked (default) only records under the accepted name are kept. Works with or without the scientific name check. Does not change how the download is made."
                 )
               )
             )
@@ -342,8 +386,13 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
 
     # 6. Resolve Target Taxon ID -------------------------------------------------------
     # Full backbone row (taxonID, canonicalName, taxonomicStatus) for the selection
+    # An incomplete selection is NULL, not req(): a silent error here cancelled
+    # the observer that enables the Gather button before it could disable it,
+    # so the button stayed live for a taxon that no longer resolved (audit M-7).
     selected_taxon <- reactive({
-      req(input$taxon_genus, input$taxon_species, input$taxon_rank)
+      if (!isTruthy(input$taxon_genus) || !isTruthy(input$taxon_species) || !isTruthy(input$taxon_rank)) {
+        return(NULL)
+      }
       query <- taxonomy_ds %>%
         filter(
           genericName == input$taxon_genus,
@@ -420,9 +469,11 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
           tags$div(
             class = "text-success mt-1",
             if (identical(loaded$mode, "standard")) {
-              sprintf("Loaded: %s G / %s H (standard download, %s records requested)",
+              # requested = the slider; retrieved = what GBIF returned after the
+              # name checks, which is fewer when GBIF runs out (audit L-5)
+              sprintf("Loaded: %s G / %s H (standard download, %s records requested, %s retrieved)",
                       format_count(loaded$n_g), format_count(loaded$n_h),
-                      format_count(loaded$steps$raw))
+                      format_count(loaded$limit), format_count(loaded$steps$raw))
             } else {
               sprintf("Loaded: %s G / %s H (advanced download, from %s records after filters)",
                       format_count(loaded$n_g), format_count(loaded$n_h),
@@ -436,13 +487,21 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
     # 7. Gather and Format Live GBIF Data -----------------------------------------------
     # All download / filter / selection logic lives in R/gbif_functions.R.
     gbifData_temp <- reactiveVal(NULL)
+    pending_gather <- reactiveVal(NULL)   # gather result awaiting the overwrite confirmation (M-8)
     gbif_cache <- reactiveVal(NULL)   # raw pool keyed by download mode + taxon + request (see cache_key)
 
     observeEvent(input$loadGBIF, {
       tid <- selected_taxon_id()
-      req(tid)
+      if (is.null(tid)) {
+        showNotification("Select a genus, specific epithet and rank before gathering records.", type = "warning")
+        return()
+      }
 
       selection_limit <- if (is.numeric(input$gbif_limit)) input$gbif_limit else 200
+      if (is.na(selection_limit) || selection_limit <= 0) {
+        showNotification("Set Max Occurrences above 0 to download records.", type = "warning")
+        return()
+      }
       date_range <- active_date_range()
       method <- if (is.null(input$reference_selection)) "gbif" else input$reference_selection
       standard <- gbif_is_standard_request(isTRUE(input$exclude_inat), date_range, method)
@@ -503,7 +562,9 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
         )
         return()
       }
-      last_gather(result)
+      # last_gather() describes what is LOADED, so it is only set once the
+      # records are in the dataset: here when there is nothing to overwrite,
+      # otherwise when the overwrite is confirmed (audit M-8).
       formatted_gbif <- result$data
 
       current <- analysis_data()
@@ -511,11 +572,12 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
 
       if (has_gbif) {
         gbifData_temp(formatted_gbif)
+        pending_gather(result)
         showModal(modalDialog(
           title = "Overwrite GBIF Data?",
           "GBIF data is already loaded. Do you want to overwrite it with this new taxon?",
           footer = tagList(
-            modalButton("Cancel"),
+            actionButton(session$ns("cancelLoadGBIF"), "Cancel"),
             actionButton(
               session$ns("confirmLoadGBIF"),
               "Overwrite",
@@ -526,6 +588,7 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
       } else {
         updated_df <- merge_and_index(current, formatted_gbif)
         analysis_data(updated_df)
+        last_gather(result)
         showNotification(
           sprintf("Successfully loaded %d records (%d G, %d H).", nrow(formatted_gbif), result$n_g, result$n_h),
           type = "message"
@@ -544,7 +607,9 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
         updated_df <- merge_and_index(filtered, gbifData_temp())
 
         analysis_data(updated_df)
+        if (!is.null(pending_gather())) last_gather(pending_gather())
         gbifData_temp(NULL)
+        pending_gather(NULL)
         selected_points(numeric(0))
 
         removeModal()
@@ -552,6 +617,14 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
       },
       ignoreInit = TRUE
     )
+
+    # Cancel discards the downloaded records; the dataset and the sidebar
+    # summary keep describing the earlier gather.
+    observeEvent(input$cancelLoadGBIF, {
+      gbifData_temp(NULL)
+      pending_gather(NULL)
+      removeModal()
+    }, ignoreInit = TRUE)
 
     # 9. Upload file logic -------------------------------------------------------------
     uploadData_temp <- reactiveVal(NULL)
@@ -564,52 +637,18 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
       div(class = paste0("upload-status upload-status--", st$type), icon(icon_name), st$text)
     })
 
-    # Notify the user when uploaded rows have a germplasm type other than G/H:
-    # they are kept in the table but excluded from every gap-analysis metric.
-    warn_invalid_germplasm <- function(df) {
-      n <- attr(df, "invalid_germplasm")
-      if (!is.null(n) && n > 0) {
-        showNotification(
-          sprintf("%d record%s have a Current Germplasm Type other than G or H and will be ignored by the gap analysis.",
-                  n, if (n > 1) "s" else ""),
-          type = "warning", duration = 10
-        )
-      }
-    }
+    # Toast durations (seconds) for the upload outcomes.
+    upload_durations <- list(validation = 8, success = 5, warning = 10, system = NULL)
 
-    observeEvent(input$uploadData, {
-      req(input$uploadData)
-      durations <- list(
-        validation = 8,
-        success = 5,
-        warning = 10,
-        system = NULL
-      )
-      res <- shiny::withProgress(
-        message = "Reading file...", value = 0.5,
-        read_upload_file(input$uploadData)
-      )
+    # A successful read whose rows without a G/H germplasm type still need the
+    # user's consent before they are dropped (T-01). Holds the read_upload_file()
+    # result until "Drop them and continue" / "Cancel upload" is clicked.
+    pendingTypeDrop <- reactiveVal(NULL)
 
-      if (res$status == "validation_error") {
-        upload_status(list(type = "error", text = res$message))
-        shinyjs::reset("uploadData")
-        showNotification(
-          res$message,
-          type = "warning",
-          duration = durations$validation
-        )
-        return()
-      }
-      if (res$status == "system_error") {
-        upload_status(list(type = "error", text = res$message))
-        shinyjs::reset("uploadData")
-        showNotification(
-          res$message,
-          type = "error",
-          duration = durations$system
-        )
-        return()
-      }
+    # Commit a successful read_upload_file() result to the working dataset:
+    # record the status, ask before overwriting an existing upload, otherwise
+    # merge and toast. Shared by the clean path and the confirmed type-drop path.
+    commit_upload <- function(res) {
       upload_status(list(type = if (res$message_type == "warning") "warning" else "success", text = res$message))
 
       new_points <- res$data
@@ -632,14 +671,84 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
       } else {
         updated_df <- merge_and_index(current, new_points)
         analysis_data(updated_df)
-        warn_invalid_germplasm(updated_df)
         dur <- if (res$message_type == "warning") {
-          durations$warning
+          upload_durations$warning
         } else {
-          durations$success
+          upload_durations$success
         }
         showNotification(res$message, type = res$message_type, duration = dur)
       }
+    }
+
+    observeEvent(input$uploadData, {
+      req(input$uploadData)
+      res <- shiny::withProgress(
+        message = "Reading file...", value = 0.5,
+        read_upload_file(input$uploadData)
+      )
+
+      if (res$status == "validation_error") {
+        upload_status(list(type = "error", text = res$message))
+        shinyjs::reset("uploadData")
+        showNotification(
+          res$message,
+          type = "warning",
+          duration = upload_durations$validation
+        )
+        return()
+      }
+      if (res$status == "system_error") {
+        upload_status(list(type = "error", text = res$message))
+        shinyjs::reset("uploadData")
+        showNotification(
+          res$message,
+          type = "error",
+          duration = upload_durations$system
+        )
+        return()
+      }
+
+      # Rows without a G/H germplasm type: nothing changes until the user
+      # confirms the drop (T-01, audit C-2).
+      if (isTRUE(res$n_dropped_type > 0)) {
+        pendingTypeDrop(res)
+        n_total <- nrow(res$data) + res$n_dropped_type
+        # dropped_values is capped at 5 distinct values; n_dropped_values is the full count
+        found <- vapply(res$dropped_values, function(v) if (v == "blank") v else sprintf('"%s"', v), character(1))
+        n_more <- res$n_dropped_values - length(res$dropped_values)
+        found_txt <- paste0(paste(found, collapse = ", "), if (n_more > 0) sprintf(" (+%d more)", n_more) else "")
+        showModal(modalDialog(
+          title = "Records without a germplasm type",
+          sprintf(paste(
+            "%d of %d records have a blank or unrecognised Current Germplasm Type (found: %s).",
+            "Only records typed G or H are analysed, so these records will be dropped.",
+            "To include them, assign a type of G or H in your file and upload it again."
+          ), res$n_dropped_type, n_total, found_txt),
+          footer = tagList(
+            actionButton(session$ns("cancelTypeDrop"), "Cancel upload"),
+            actionButton(session$ns("confirmTypeDrop"), "Drop them and continue", class = "btn-primary")
+          )
+        ))
+        return()
+      }
+
+      commit_upload(res)
+    })
+
+    observeEvent(input$confirmTypeDrop, {
+      req(pendingTypeDrop())
+      res <- pendingTypeDrop()
+      pendingTypeDrop(NULL)
+      removeModal()
+      commit_upload(res)
+    })
+
+    # Cancel leaves the working dataset and the status box as they were: the
+    # pending upload never wrote to either, so an earlier upload's status stays.
+    observeEvent(input$cancelTypeDrop, {
+      pendingTypeDrop(NULL)
+      shinyjs::reset("uploadData")
+      removeModal()
     })
 
     observeEvent(input$confirmloadUpload, {
@@ -651,13 +760,12 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
       current_clean <- current %>% filter(source != "upload")
       updated_df <- merge_and_index(current_clean, new_points)
       analysis_data(updated_df)
-      warn_invalid_germplasm(updated_df)
 
       selected_points(numeric(0))
       uploadData_temp(NULL)
       removeModal()
 
-      dur <- if (res$message_type == "warning") 10 else 5
+      dur <- if (res$message_type == "warning") upload_durations$warning else upload_durations$success
       showNotification(res$message, type = res$message_type, duration = dur)
     })
 
@@ -718,7 +826,10 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
           tags$ul(
             tags$li(tags$strong("Accession Number")),
             tags$li(tags$strong("Taxon Name")),
-            tags$li(tags$strong("Current Germplasm Type")),
+            tags$li(
+              tags$strong("Current Germplasm Type"),
+              " - Must be G or H. Rows with any other value are dropped at upload."
+            ),
             tags$li(tags$strong("Collection Date")),
             tags$li(
               tags$strong("Latitude"),
@@ -743,6 +854,9 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
             tags$ul(
               tags$li(
                 "Do not include additional columns beyond those listed above."
+              ),
+              tags$li(
+                "CSV files may be comma-, semicolon- or tab-delimited. Excel files are read from the first sheet."
               ),
               tags$li(
                 "If you do not provide coordinates (Latitude/Longitude), your data will still be included in the analysis but will not appear on the map."

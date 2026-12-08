@@ -13,11 +13,13 @@ Use this tool to:
 * Identify geographic and ecological gaps in the *ex situ* collection or metacollection
 
 ## GAMMa General Information
+<img src="cycad.jpg" class="about-figure" alt="Cycad in a botanic garden collection">
+
 
 ### What does the tool do?
 It compares accession-level data of an *ex situ* collection for a single taxon to wild or native occurrence records of that taxon. The tool calculates the degree of representation, or overlapping area, of the existing *ex situ* accession(s) in comparison to the taxon’s wild or native distribution. A report is generated which provides a map of the representation as well as the coverage calculations.
 
-A step-by-step tutorial is in development and will be linked here when available. In the meantime, questions about using the tool can be sent to [hello@zestdg.com](mailto:hello@zestdg.com).
+A step-by-step tutorial is in development and will be linked here when available. In the meantime, questions about using the tool can be sent to [{{CONTACT_EMAIL}}](mailto:{{CONTACT_EMAIL}}). We would also value your thoughts on the application: please [share feedback through this short form]({{FEEDBACK_URL}}).
 
 ### What is conservation gap analysis?
 Conservation gap analysis is a method of assessing the degree of representation of species in conservation systems, in this case using spatial approaches. *Ex situ* conservation gap analysis analyzes the extent to which *ex situ* conservation collections (i.e. mature plant, seed, etc., collections in botanic gardens, genebanks, and other repositories) are conserving the full range of diversity of a taxon. 
@@ -35,12 +37,14 @@ This tool aims to empower collection managers to identify opportunities to incre
 ### What type of data does the tool use?
 The tool compares *ex situ* accession-level data with wild or native occurrence data from the Global Biodiversity Information Facility (GBIF) and/or uploaded by the user.
 
-* **Accession data:** Users upload their own accession data as a spreadsheet in .csv format, with this template format. The data uploaded by users is not stored in the tool, and is only held temporarily for the purpose of running the analysis.
+* **Accession data:** Users upload their own accession data as a spreadsheet in .csv format, with this template format. Every row must have a *Current Germplasm Type* of G or H; rows with a blank or any other value are dropped at upload, after confirmation. The data uploaded by users is not stored in the tool, and is only held temporarily for the purpose of running the analysis.
 * **Wild occurrence data:** Users can query an in-tool GBIF search function to retrieve occurrence records, or can upload occurrence data that has been gathered elsewhere. (Learn more about GBIF data here.)
 
 [Introduction/Explainer/Overview Video]
 
 ## In-tool Terms and Metrics
+<img src="gather_photo.jpg" class="about-figure" alt="Collecting field data">
+
 
 ### Input data types (GBIF and Custom Data uploads)
 * **(G) Germplasm records:** Wild collection data (i.e. accession data) associated with living samples (e.g., entire plants or seeds) in an *ex situ* repository (i.e., botanical garden, genebank, etc.). These are provided by the user and/or are flagged in the GBIF dataset which filters the “Basis of Record” field and assigns “living specimen” records as G.
@@ -57,7 +61,7 @@ Using the input data, the gap analysis tool produces three *ex situ* conservatio
 
 * **The Sampling Representativeness Score ex situ (SRS ex situ)** calculates the ratio of germplasm accessions (G) available in *ex situ* repositories to reference/voucher (H) records for each taxon, making use of all compiled records irrespective of whether they include coordinates. If there are more G than H records, SRS ex situ is set to the maximum score of 100.
 * **The Geographic Representativeness Score ex situ (GRS ex situ)** uses user-defined buffers created around each G collection coordinate point to estimate geographic areas collected within the estimated range of each taxon and then calculates the proportion of the range covered by these buffers.
-* **The Ecological Representativeness Score ex situ (ERS ex situ)** calculates the proportion of terrestrial ecoregions represented within the G buffered areas out of the total number of ecoregions occupied by the potential range. The layer used for estimating the ERS ex situ contains 814 distinct terrestrial ecoregions worldwide (Olson et al., 2001).
+* **The Ecological Representativeness Score ex situ (ERS ex situ)** calculates the proportion of terrestrial ecoregions represented within the G buffered areas out of the total number of ecoregions containing at least one analysed record. The layer used for estimating the ERS ex situ contains 814 distinct terrestrial ecoregions worldwide (Olson et al., 2001).
 * **The Final Conservation Score ex situ (FCS ex situ)** is derived by calculating the average of the three *ex situ* conservation metrics.
 
 ### Interpreting the Final Conservation Score ex situ (FCS ex situ):
@@ -72,14 +76,23 @@ Using the input data, the gap analysis tool produces three *ex situ* conservatio
 ## Taxonomy
 To search and upload reference records from GBIF, the GAMMa tool uses the GBIF Backbone Taxonomy, which is assembled from 105 sources including The World Checklist of Vascular Plants (WCVP) and the International Plant Names Index. Click here to learn more about GBIF Backbone Taxonomy. Records are retrieved by the backbone taxon key and then checked against the scientific name GBIF interpreted for each record: by default only records whose interpreted name is the selected taxon (or, for a species, one of its subspecies or varieties) are kept, so records that GBIF's name matching re-assigned to a different taxon are not counted. This check can be switched off under *Advanced options*.
 
+## How the GBIF download works
+The sidebar's *Advanced options* fall into two groups. The **Download pool** options (a date filter, excluding iNaturalist, or a reference-selection method other than GBIF order) change how records are requested. With none of them set, the tool asks GBIF for exactly the number of records on the slider: every living specimen first, then reference records in GBIF's own order. With any of them set, it downloads a larger pool and filters and samples it in the tool, which takes longer. The **Name checks** (scientific name match, synonyms) are applied to the records in either case and do not change how the download is made.
+
+![Flowchart of the GBIF download: taxon selection, the standard or advanced download branch, filtering, selection of living then reference records, and the resulting working dataset](www/gbif_pipeline.svg)
+
+*GBIF order* and *Most recent first* usually return a very similar set of reference records, because GBIF tends to return recently published records first, but they are not guaranteed to match and the most-recent option takes roughly twice as long. Use it when the collection date matters; use *Spatially spread* when the goal is to cover the taxon's range rather than its most densely sampled area.
+
 ## Data Use
 The Gap Analysis tool does not store any user-uploaded data. Analyses are performed in a single session, and will time out after one hour of non use. Sensitive information is therefore not retained—but users must also re-run analyses after the session times out.
 
 ## Citing this Tool
 Please cite as:
-Carver, D., Byrne, A., Coffey, E.E.D., Good, K., Handley, V., Khoury, C.K., Linsky, J., Norris, S., Phipps, S., Toppila, R. (2026). Gap Analysis And Metacollection Management Tool (GAMMa). [Computer Software] Atlanta Botanical Garden. https://atlantabg.shinyapps.io/GAMMA_dev/ (Version BETA). Accessed on DD/MM/YYYY.
+Carver, D., Byrne, A., Coffey, E.E.D., Good, K., Handley, V., Khoury, C.K., Linsky, J., Norris, S., Phipps, S., Toppila, R. ({{YEAR}}). Gap Analysis And Metacollection Management Tool (GAMMa), version {{APP_VERSION}}. [Computer Software] Atlanta Botanical Garden. {{APP_URL}} Accessed on DD/MM/YYYY.
 
 ## Project Background
+<img src="seedling.jpg" class="about-figure" alt="Seedling">
+
 Botanic gardens, genebanks, and other *ex situ* repositories play a vital role in biodiversity conservation, ecological restoration, research, education, and outreach. Staff at these institutions are increasingly working to understand and expand the conservation and use value of collections through assessment and curation while also widening the impact of those collections through collaboration with other organizations. Metacollections - combined holdings of species across multiple institutions, managed collaboratively for conservation and research - are arising as a key tool to address challenges in *ex situ* plant conservation, including a lack of coordination among institutions, redundancy and gaps in geographic and ecological coverage, uneven taxonomic representation, loss of wild-origin data and genetic lineages, and limited long-term institutional capacity.
 
 In order to establish and expand metacollections of high conservation and use value, an understanding of both the status of and gaps within the collection are needed. *Ex situ* conservation gap analysis can provide this information through compilation and ecogeographical analysis of accession data. Workflows to gather, analyze, and present conservation gap analyses which inform collection development have been created over recent decades, including for example by Ramírez-Villegas et al. (2010), Castañeda-Álvarez et al. (2016), Khoury et al. (2019), Khoury et al. (2020) and Carver et al. (2021), and have been implemented for wild relatives of crops and useful wild plants more widely. 
@@ -102,7 +115,7 @@ The Gap Analysis and Metacollection Management tool was developed by a core proj
 * [New York Botanical Garden](https://www.nybg.org/)
 * [Zest Data Group](https://zestdg.com)
 
-Questions about the application or its code base can be sent to [Zest Data Group](https://zestdg.com) at [hello@zestdg.com](mailto:hello@zestdg.com).
+Questions about the application or its code base can be sent to [Zest Data Group](https://zestdg.com) at [{{CONTACT_EMAIL}}](mailto:{{CONTACT_EMAIL}}).
 
 ## References & Relevant reading
 * Beckman, E., Meyer, A., Denvir, A., Gill, D., Man, G., Pivorunas, D., Shaw, K., & Westwood, M. (2019). Conservation Gap Analysis of Native U.S. Oaks. Lisle, IL: The Morton Arboretum.

@@ -14,6 +14,19 @@ grsexColor <- c("#ef8a62")
 # Ers gaps
 ersexColors <- c("#8ae6c7", "#728587")
 
+# The two categorical palettes of the gap map, shared by the app
+# (module_gap_analysis.R) and the report (reportTemplate.Rmd). Define them
+# nowhere else. leaflet::colorFactor() ignores the names of a palette vector
+# and, without `levels`, takes the levels from the data in sorted order, so a
+# named vector or a data-derived domain silently swaps or blends the colours
+# (audit M-11, M-14). Fixed levels with a positional palette avoid both.
+gap_type_palette <- function() {
+  leaflet::colorFactor(palette = c(combinedColor[1], combinedColor[2]), levels = c("H", "G"))
+}
+gap_ers_palette <- function() {
+  leaflet::colorFactor(palette = c(ersexColors[1], ersexColors[2]), levels = c("Covered", "Gap Ecoregion"))
+}
+
 
 # --- Legend Shapes Helper ---
 # Creates CSS strings for custom legend markers
@@ -205,6 +218,8 @@ render_base_points <- function(mapID, allPoints) {
         `Current Germplasm Type` == "G" & source == "GBIF" ~ gbifColor[2],
         `Current Germplasm Type` == "H" & source == "upload" ~ uploadColor[1],
         `Current Germplasm Type` == "G" & source == "upload" ~ uploadColor[2],
+        # Defensive default only: rows typed other than G/H are dropped at
+        # upload (T-01) and GBIF always assigns G or H, so this is unreachable.
         TRUE ~ "gray"
       )
     )
@@ -245,16 +260,10 @@ render_base_points <- function(mapID, allPoints) {
     )
   }
 
-  # Fit Bounds
-  if (nrow(allPoints) > 0) {
-    leafletProxy(mapID) |>
-      fitBounds(
-        lng1 = min(allPoints$Longitude, na.rm = TRUE),
-        lat1 = min(allPoints$Latitude, na.rm = TRUE),
-        lng2 = max(allPoints$Longitude, na.rm = TRUE),
-        lat2 = max(allPoints$Latitude, na.rm = TRUE)
-      )
-  }
+  # No fitBounds here: the caller (module_map.R) zooms with fit_map_to_points()
+  # only when records were added, so deleting records keeps the user's view
+  # (audit M-6; an unconditional fit here used to undo that on every redraw).
+  invisible(NULL)
 }
 
 # 3. Update Selection
@@ -428,7 +437,9 @@ gap_base_map <- function() {
         "ERS Regions",   # <- MUST BE LISTED HERE
         PROTECTED_LAND_GROUP
       ),
-      options = leaflet::layersControlOptions(collapsed = TRUE)
+      # Open by default so the overlays (protected areas in particular) are
+      # discoverable; the data map keeps the compact control (#69).
+      options = leaflet::layersControlOptions(collapsed = FALSE)
     ) %>%
     # Optional: Hide them on initial load so the map isn't cluttered
     leaflet::hideGroup(c("Range (convex hull)", "GRS Gap", "ERS Regions", "Buffers", PROTECTED_LAND_GROUP))

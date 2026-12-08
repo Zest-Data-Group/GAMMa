@@ -144,19 +144,21 @@ gapAnalysisServer <- function(id, analysis_data, active = shiny::reactive(TRUE))
 
     observeEvent(analysis_data(), {
       all_data <- analysis_data()
-      req(nrow(all_data) > 0)
+
+      # Clear the old markers first, whatever the new dataset holds: an empty
+      # dataset, or one with no coordinates, must not leave the previous
+      # records on the map (audit M-10).
+      proxy <- leaflet::leafletProxy("gap_map", session) %>%
+        leaflet::clearGroup("Reference Records") %>%
+        leaflet::clearGroup("Germplasm Records")
 
       # Skip the taxon filter and map all points
       data <- prep_lat_lon(all_data)
-      req(nrow(data) > 0)
+      if (nrow(data) == 0) return()
 
       col_name <- "Current Germplasm Type"
       ref_points <- data %>% dplyr::filter(.data[[col_name]] == "H")
       germ_points <- data %>% dplyr::filter(.data[[col_name]] == "G")
-
-      proxy <- leaflet::leafletProxy("gap_map", session) %>%
-        leaflet::clearGroup("Reference Records") %>%
-        leaflet::clearGroup("Germplasm Records")
 
       # The map opens on a global view; bring the records into view once the
       # page is showing (see the fit_pending observer above).
@@ -207,7 +209,10 @@ gapAnalysisServer <- function(id, analysis_data, active = shiny::reactive(TRUE))
 
     observeEvent(input$generate_buffers, {
       all_data <- analysis_data()
-      req(nrow(all_data) > 0)
+      if (nrow(all_data) == 0) {
+        showNotification("No records to analyse. Load records on the Data Analysis page first.", type = "warning")
+        return()
+      }
       dist_km <- buffer_dist_km()
       req(dist_km)
 
@@ -239,10 +244,7 @@ gapAnalysisServer <- function(id, analysis_data, active = shiny::reactive(TRUE))
       }
 
       if (nrow(res$sf_buffers) > 0) {
-        pal_type <- leaflet::colorFactor(
-          palette = c(combinedColor[1], combinedColor[2]),
-          levels = c("H", "G")
-        )
+        pal_type <- gap_type_palette()
 
         proxy %>% leaflet::addPolygons(
           data = res$sf_buffers,
@@ -264,7 +266,7 @@ gapAnalysisServer <- function(id, analysis_data, active = shiny::reactive(TRUE))
       }
 
       if (!is.null(res$sf_ers_regions)) {
-        pal_ers <- leaflet::colorFactor(c(ersexColors[1], ersexColors[2]), domain = res$sf_ers_regions$gap_status)
+        pal_ers <- gap_ers_palette()
         proxy %>% leaflet::addPolygons(
           data = res$sf_ers_regions, group = "ERS Regions", color = "black", fillColor = ~ pal_ers(gap_status),
           fillOpacity = 0.3, weight = 2, options = leaflet::pathOptions(pane = "buffers"),
@@ -312,7 +314,8 @@ gapAnalysisServer <- function(id, analysis_data, active = shiny::reactive(TRUE))
       filename = function() {
         res <- gap_result()
         taxon <- if (!is.null(res)) res$taxon else "Taxon"
-        paste0(gsub("[^A-Za-z0-9_]+", "_", taxon), "_gap_analysis_", Sys.Date(), ".html")
+        version <- if (exists("APP_VERSION")) APP_VERSION else "dev"
+        paste0(gsub("[^A-Za-z0-9_]+", "_", taxon), "_gap_analysis_", Sys.Date(), "_v", version, ".html")
       },
       content = function(file) {
         res <- gap_result()
