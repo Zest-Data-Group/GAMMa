@@ -5,6 +5,12 @@ citation and the report filename. Tag releases in git as `vX.Y.Z`.
 
 ## Unreleased (dev)
 
+## 1.2.0 (2026-12-08)
+
+- Release: `APP_URL` (the address in the About-page citation) points at the
+  primary endpoint, `https://atlantabg.shinyapps.io/GAMMA/`. The deploy script
+  targets the `GAMMA_dev2` test app unless another app name is passed.
+
 - GBIF: a partial `eventDate` (year or year-month) no longer breaks a
   date-filtered download; "most recent first" sorts on the parsed date (#72).
 - GBIF: advanced options grouped into "Download pool" and "Name checks", one

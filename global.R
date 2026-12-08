@@ -41,7 +41,7 @@ REPO_URL <- "https://github.com/Zest-Data-Group/GAMMa"
 APP_VERSION <- if (file.exists("VERSION")) trimws(readLines("VERSION", n = 1, warn = FALSE)) else "dev"
 
 # Public endpoint cited on the About page. Update when the app moves hosts (#12).
-APP_URL <- "https://atlantabg.shinyapps.io/GAMMA_dev/"
+APP_URL <- "https://atlantabg.shinyapps.io/GAMMA/"
 
 # Single contact address used by the banner, the footer and the About page (#73).
 # Change it here when the gamma@ alias exists.

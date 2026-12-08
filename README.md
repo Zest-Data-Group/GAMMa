@@ -79,8 +79,10 @@ for one taxon; useful when a user reports unexpected G/H numbers.
 ## Deployment
 
 `uploadtoshinyio.R` deploys to shinyapps.io (`atlantabg` account) using
-credentials in a git-ignored `secrets.yaml`; set `app_name` at the top of the
-script to the app you want to update. `manifest.json` is generated with
+credentials in a git-ignored `secrets.yaml`. `Rscript uploadtoshinyio.R` updates
+the test app (`GAMMA_dev2`); once that is checked, `Rscript uploadtoshinyio.R GAMMA`
+updates the primary public app. The local renv library must match `renv.lock`
+(`renv::restore()`) or rsconnect refuses to bundle. `manifest.json` is generated with
 `rsconnect::writeManifest()` for git-backed Posit Connect deployment
 (regenerate it after changing `renv.lock` or adding/removing app files). The
 per-directory `.rscignore` files keep fixtures, tests and preprocessing out of
