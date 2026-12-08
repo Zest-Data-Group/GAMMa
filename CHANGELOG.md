@@ -5,6 +5,15 @@ citation and the report filename. Tag releases in git as `vX.Y.Z`.
 
 ## Unreleased (dev)
 
+## 1.2.1 (2026-12-08)
+
+- Gap analysis, convex hull method: the hull edges now carry a vertex every
+  0.05 degrees, so the measured range area is that of the drawn hull (it was
+  up to about 13% off on continent-sized hulls), and the conserved area is
+  measured from the G buffers directly. A G buffer on a long hull edge no
+  longer makes the G area too small or zero. Hull-method GRS changes for every
+  dataset; the buffer method is unchanged (T-04, #75).
+
 ## 1.2.0 (2026-12-08)
 
 - Licence: the code is released under GPL-3 (`LICENSE`). The footer says so

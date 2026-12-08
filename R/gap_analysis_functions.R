@@ -190,7 +190,12 @@ SRSex <- function(taxon = NULL, occurrence_Data) {
 }
 
 
-GRSex <- function(allBuffers, outsideGBuffers) {
+# `gBuffers` (optional): the G buffers already clipped to the model. When given,
+# the conserved area is measured from them directly instead of as
+# model minus outside-G, so it cannot shrink or clamp to 0 through the
+# subtraction of two large areas (T-04, #75). The hull method passes it; the
+# buffer method keeps the original subtraction.
+GRSex <- function(allBuffers, outsideGBuffers, gBuffers = NULL) {
   # CHECK: Handle empty input vectors (0 total records)
   if (is.null(allBuffers) || nrow(allBuffers) == 0) {
     return(dplyr::tibble(
@@ -215,13 +220,19 @@ GRSex <- function(allBuffers, outsideGBuffers) {
   }
 
   # calculate GRSex score
-  difference <- totalArea - gapArea
+  difference <- if (is.null(gBuffers)) {
+    totalArea - gapArea
+  } else if (nrow(gBuffers) == 0) {
+    0
+  } else {
+    min(totalArea, gBuffers |> terra::aggregate() |> terra::expanse(unit = "km") |> sum())
+  }
 
-  if (difference <= 0) {
+  if (difference <= 0 || totalArea <= 0) {
     grsex_score <- 0
     gArea <- 0
   } else {
-    gArea <- totalArea - gapArea
+    gArea <- difference
     grsex_score <- (gArea / totalArea) * 100
   }
 
@@ -347,6 +358,16 @@ unwrap_lon <- function(lon, seam) {
 # round the globe. When the unwrapped hull reaches past -180 the land is
 # re-wrapped at the seam before clipping and the result rotated back to
 # -180..180, where it may be a multipolygon split at the antimeridian.
+#
+# The hull's edges are straight lines in lon/lat, but terra measures and
+# overlays every edge as a geodesic. On a long edge the two differ, so the
+# hull area was off (by 7 to 13% in the test cases) and cutting an edge with a
+# G buffer changed the measured area of the pieces. A vertex every
+# HULL_DENSIFY_DEG degrees along each edge keeps the measured shape equal to
+# the drawn one (T-04, #75). 0.05 degrees gives the same areas as 0.02 to
+# within 1 km2 on continent-sized hulls.
+HULL_DENSIFY_DEG <- 0.05
+
 convex_hull_range <- function(v, land_proj) {
   coords <- unique(terra::crds(v))
   if (nrow(coords) < 3) {
@@ -359,6 +380,7 @@ convex_hull_range <- function(v, land_proj) {
   if (terra::geomtype(hull) != "polygons" || terra::expanse(hull, unit = "km") <= 0) {
     stop("The records are collinear, so a convex hull has no area; use the buffer method instead.")
   }
+  hull <- terra::densify(hull, HULL_DENSIFY_DEG, flat = TRUE)
   hull$processing_type <- "range"
   crosses <- min(lon_u) < -180
   land_u  <- if (crosses) terra::rotate(land_proj, longitude = seam, split = TRUE, left = TRUE) else land_proj
@@ -422,7 +444,7 @@ run_gap_analysis <- function(all_data, dist_km, method = c("buffer", "hull"),
     model <- convex_hull_range(v, land_proj)
     if (length(gBuff) > 0) gBuff <- terra::intersect(gBuff, model)     # conserved area within the range
     grsMap_element <- if (length(gBuff) == 0) model else terra::erase(x = model, y = gBuff)
-    grsMetrics <- GRSex(allBuffers = model, outsideGBuffers = grsMap_element)
+    grsMetrics <- GRSex(allBuffers = model, outsideGBuffers = grsMap_element, gBuffers = gBuff)
     sf_model <- sf::st_as_sf(model) |> sf::st_make_valid()
     drawn <- gBuff
   } else {
