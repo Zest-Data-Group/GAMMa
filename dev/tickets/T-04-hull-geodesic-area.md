@@ -1,6 +1,6 @@
 # T-04: Hull-method G area is wrong because hull edges are planar but areas are geodesic
 
-Status: done, on branch, not merged (GitHub #75)
+Status: done, merged to dev (PR #78), released in 1.2.1 (GitHub #75)
 Branch: `fix/t04-hull-geodesic-area` (from `dev`)
 Spec: not yet grilled; found while executing T-03 (see its Notes)
 Audit: not in `BUG_AUDIT_2026-10-17.md`; pre-existing, hull method only

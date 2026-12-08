@@ -5,6 +5,8 @@ citation and the report filename. Tag releases in git as `vX.Y.Z`.
 
 ## Unreleased (dev)
 
+## 1.2.1 (2026-12-08)
+
 - Gap analysis, convex hull method: the hull edges now carry a vertex every
   0.05 degrees, so the measured range area is that of the drawn hull (it was
   up to about 13% off on continent-sized hulls), and the conserved area is
