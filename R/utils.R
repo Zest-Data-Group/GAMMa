@@ -194,7 +194,7 @@ footer_ui <- function() {
           paste(
             "©",
             format(Sys.Date(), "%Y"),
-            "Global Conservation Consortia. All rights reserved."
+            "Global Conservation Consortia. Code released under the GPL-3 licence."
           )
         ),
         div(
