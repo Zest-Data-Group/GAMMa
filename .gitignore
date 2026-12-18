@@ -49,3 +49,9 @@ renv/lock/
 renv/python/
 renv/sandbox/
 renv/staging/
+
+# Hosting options page, its diagram and the diagram generator. Kept on this
+# machine for the hosting discussion, not published.
+dev/hosting/site/
+dev/hosting/gamma-hosting-options.excalidraw
+dev/hosting/make_excalidraw.py
