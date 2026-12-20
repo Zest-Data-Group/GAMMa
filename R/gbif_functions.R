@@ -5,15 +5,15 @@
 #
 # Two download modes, chosen by gbif_gather():
 #
-#   standard  (no advanced option set)  gbif_fetch_standard()
+#   standard  (reference selection "gbif" and no pool option)  gbif_fetch_standard()
 #       Ask GBIF for exactly what the slider needs: every living specimen (up to
 #       the slider), then the shortfall in non-living, non-fossil records, in
 #       GBIF's own order. Fossils and living specimens are excluded by the query
 #       itself, so no oversampling and no app-side de-duplication is needed.
 #       Bare minimum of records and requests -> fastest.
 #
-#   advanced  (date filter / iNaturalist exclusion / a reference-selection
-#              method other than GBIF order)  gbif_fetch()
+#   advanced  (spatially spread - the sidebar's default - or random selection,
+#              a date filter, iNaturalist exclusion)  gbif_fetch()
 #       Download an oversampled pool (gbif_pool_limits), filter and sample it on
 #       the app side. Slower, but the app-side filters and selection methods
 #       need candidates to choose from.
@@ -23,7 +23,20 @@
 # UI can show honest "loaded n G / m H" numbers (issue #61).
 
 INAT_DATASET_KEY <- "50c9509d-22c7-4a22-a47d-8c48425ef4a7"
-GBIF_POOL_CAP    <- 2000   # hard cap on records requested per advanced-mode query (rgbif pages at 300)
+
+# Hard cap on records requested per advanced-mode query (rgbif pages at 300).
+# Memory is what holds this at 2,000, not download time: one 2,000-record
+# request takes the R process to about 715 MB and 5,000 to about 850 MB, on a
+# 1 GB shinyapps.io instance. A larger pool gives the spatially spread
+# selection a wider set of localities, so revisit this when the hosting has
+# more memory. Measurements: dev/hosting/gbif-pool-size-and-memory.md.
+GBIF_POOL_CAP    <- 2000
+
+# The reference-selection method the sidebar starts with (T-10, issue #72).
+# Spatially spread uses no random numbers: the same pool always gives the same
+# records, so a later session reproduces the selection until GBIF's own data
+# change. It selects from the pool, so the default download is the advanced one.
+GBIF_DEFAULT_SELECTION <- "spatial"
 
 # Every GBIF basisOfRecord value that yields a reference (H) record: everything
 # except LIVING_SPECIMEN (those are G) and FOSSIL_SPECIMEN (never wanted).
@@ -299,6 +312,10 @@ gbif_apply_filters <- function(df, include_synonyms = FALSE, exclude_inat = FALS
 # distances are roughly equal-area at any latitude. Records at locations that
 # are already represented (distance 0) are only used to fill leftover slots, in
 # most-recent order.
+# Reproducible by construction: no random numbers, and every tie (equal dates,
+# equal distances) goes to the earlier row. GBIF returns rows in a fixed order
+# (newest year, then January to December, then gbifID), so the same records on
+# GBIF give the same selection in any session.
 select_spatially_spread <- function(df, n) {
   if (nrow(df) <= n) return(df)
   spatial_spread_order(df, n)
@@ -336,15 +353,18 @@ spatial_spread_order <- function(df, n = nrow(df)) {
 
 # Pick at most `limit` records: every living specimen first (G), then reference
 # records (H) chosen by `method` - "gbif" (the order GBIF returned them, which
-# is what the standard download gives), "recent" (most recent eventDate first,
-# at day precision via gbif_parse_date(); undated records last),
-# "random", or "spatial" (see select_spatially_spread). When a date range was
+# is what the standard download gives: newest year first, then January to
+# December within the year, then gbifID), "random", or "spatial" (see
+# select_spatially_spread; the sidebar's default, GBIF_DEFAULT_SELECTION).
+# "Most recent first" was removed in T-10: it sorted the pool, and the pool is
+# the first records in GBIF's order, so for a well-recorded taxon it returned
+# mid-year records rather than the most recent ones. When a date range was
 # applied (`yearly_spread`), the reference records are first ordered by
 # `method`, then the first record of each year in that order is taken so the
 # range is spread evenly, and the remaining slots are filled in the same order.
 # The method therefore still decides which records are kept (audit M-5: the
 # yearly spread used to replace it, so every method returned GBIF order).
-gbif_select_records <- function(df, limit, method = c("gbif", "recent", "random", "spatial"),
+gbif_select_records <- function(df, limit, method = c("gbif", "random", "spatial"),
                                 yearly_spread = FALSE, random = NULL) {
   if (isTRUE(random)) method <- "random"          # backwards compatibility
   method <- match.arg(method)
@@ -361,7 +381,6 @@ gbif_select_records <- function(df, limit, method = c("gbif", "recent", "random"
     ordered <- switch(method,
       random  = other[sample.int(nrow(other)), , drop = FALSE],
       spatial = spatial_spread_order(other),
-      recent  = dplyr::arrange(other, dplyr::desc(gbif_parse_date(eventDate))),
       other
     )
     year_val <- suppressWarnings(as.integer(substr(ordered$eventDate, 1, 4)))
@@ -372,8 +391,6 @@ gbif_select_records <- function(df, limit, method = c("gbif", "recent", "random"
     picked <- dplyr::slice_sample(other, n = n_pick)
   } else if (method == "spatial") {
     picked <- select_spatially_spread(other, n = n_pick)
-  } else if (method == "recent") {
-    picked <- other |> dplyr::arrange(dplyr::desc(gbif_parse_date(eventDate))) |> dplyr::slice_head(n = n_pick)
   } else {
     picked <- dplyr::slice_head(other, n = n_pick)
   }
@@ -398,8 +415,10 @@ gbif_to_schema <- function(df) {
   ) |> dplyr::mutate(index = dplyr::row_number())
 }
 
-# Whole pipeline. `mode` "auto" picks the standard (exact) download unless an
-# advanced option forces the oversampled pool (see gbif_is_standard_request).
+# Whole pipeline. `mode` "auto" picks the standard (exact) download unless the
+# method or a pool option needs the oversampled pool (see
+# gbif_is_standard_request). `method` defaults to "gbif" here; the sidebar
+# passes its own default, GBIF_DEFAULT_SELECTION.
 # `pool` lets the caller reuse a previously downloaded raw pool (the controls
 # module caches it so re-gathering with the same request does not hit GBIF
 # again).

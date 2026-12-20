@@ -5,6 +5,20 @@ citation and the report filename. Tag releases in git as `vX.Y.Z`.
 
 ## Unreleased (dev)
 
+- GBIF: reference records are spatially spread by default (#72). The default
+  download therefore uses the larger pool and takes about 10 to 30 seconds at
+  the default slider, against about 5 before. The same taxon and settings
+  return the same records in a later session, until GBIF's own data change;
+  tests pin this (T-10).
+- GBIF: "Most recent first" removed. It sorted the download pool, and the pool
+  is the first records GBIF returns (newest year first, then from January
+  onward), so for a well-recorded taxon it returned mid-year records, not the
+  most recent, and shared few or no records with GBIF order. Three choices
+  remain, in this order: spatially spread, GBIF order (fastest), random (T-10).
+- GBIF: the sidebar summary and the About-page flowchart call the two
+  downloads "pool download" and "GBIF-order download"; the About page says
+  what order GBIF returns records in and which choices are repeatable (T-10).
+
 ## 1.2.1 (2026-12-08)
 
 - Gap analysis, convex hull method: the hull edges now carry a vertex every

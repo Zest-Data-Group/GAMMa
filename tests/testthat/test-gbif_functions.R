@@ -125,16 +125,16 @@ test_that("a partial eventDate at the top of the pool does not break a date-filt
   expect_equal(out$mode, "advanced")
 })
 
-test_that("selection takes every living specimen first, then most recent references, up to the limit", {
+test_that("selection takes every living specimen first, then references by the chosen method, up to the limit", {
   f <- gbif_apply_filters(pool)$data
   n_liv <- sum(f$basisOfRecord == "LIVING_SPECIMEN")
-  sel <- gbif_select_records(f, limit = 50, method = "recent")
-  expect_equal(nrow(sel), 50)
-  expect_equal(sum(sel$basisOfRecord == "LIVING_SPECIMEN"), sum(f$basisOfRecord == "LIVING_SPECIMEN"))
-  others <- sel[sel$basisOfRecord != "LIVING_SPECIMEN", ]
-  d <- gbif_parse_date(others$eventDate)
-  expect_true(all(diff(as.numeric(d[!is.na(d)])) <= 0))          # non-increasing by day
-  expect_true(all(which(is.na(d)) > max(which(!is.na(d)))))        # undated records last
+  for (method in c("gbif", "random", "spatial")) {
+    sel <- gbif_select_records(f, limit = 50, method = method)
+    expect_equal(nrow(sel), 50)
+    expect_equal(sum(sel$basisOfRecord == "LIVING_SPECIMEN"), n_liv)
+    expect_equal(sel$basisOfRecord[seq_len(n_liv)], rep("LIVING_SPECIMEN", n_liv))   # G first
+    expect_false(any(duplicated(sel$gbifID)))
+  }
   expect_equal(nrow(gbif_select_records(f, limit = 0)), 0)
   expect_equal(nrow(gbif_select_records(f, limit = 1e6)), nrow(f))
   # default method keeps the pool's own order (what a standard download returns)
@@ -143,6 +143,8 @@ test_that("selection takes every living specimen first, then most recent referen
   expect_equal(g$gbifID[g$basisOfRecord != "LIVING_SPECIMEN"], h_ids[seq_len(50 - n_liv)])
   # a limit smaller than the number of living specimens still returns exactly `limit`
   expect_equal(nrow(gbif_select_records(f, limit = n_liv - 1)), n_liv - 1)
+  # "Most recent first" was removed (T-10): it is no longer a method
+  expect_error(gbif_select_records(f, limit = 50, method = "recent"))
 })
 
 test_that("random and yearly-spread selection return the right number of rows", {
@@ -245,7 +247,7 @@ test_that("gbif_gather picks the standard download unless an advanced option is 
   expect_true(gbif_is_standard_request())
   expect_false(gbif_is_standard_request(exclude_inat = TRUE))
   expect_false(gbif_is_standard_request(date_range = as.Date(c("2000-01-01", "2020-01-01"))))
-  expect_false(gbif_is_standard_request(method = "recent"))
+  expect_false(gbif_is_standard_request(method = "random"))
   expect_false(gbif_is_standard_request(method = "spatial"))
 
   used <- NULL
@@ -403,15 +405,14 @@ test_that("a date filter no longer overrides the reference-selection method (M-5
   h_ids <- function(sel) sel$gbifID[sel$basisOfRecord != "LIVING_SPECIMEN"]
   pick <- function(method) gbif_select_records(f, limit = 60, method = method, yearly_spread = TRUE)
 
-  by_gbif <- pick("gbif"); by_spatial <- pick("spatial"); by_recent <- pick("recent")
+  by_gbif <- pick("gbif"); by_spatial <- pick("spatial")
   set.seed(1); r1 <- pick("random"); set.seed(2); r2 <- pick("random")
-  for (sel in list(by_gbif, by_spatial, by_recent, r1)) {
+  for (sel in list(by_gbif, by_spatial, r1)) {
     expect_equal(nrow(sel), 60)
     expect_false(any(duplicated(sel$gbifID)))
     expect_false("year_val" %in% names(sel))
   }
   expect_false(setequal(h_ids(by_spatial), h_ids(by_gbif)))
-  expect_false(setequal(h_ids(by_recent), h_ids(by_gbif)))
   expect_false(setequal(h_ids(r1), h_ids(r2)))                       # "differs on every run"
   expect_gt(mean_nn_distance(by_spatial[by_spatial$basisOfRecord != "LIVING_SPECIMEN", ]),
             mean_nn_distance(by_gbif[by_gbif$basisOfRecord != "LIVING_SPECIMEN", ]))
@@ -419,14 +420,9 @@ test_that("a date filter no longer overrides the reference-selection method (M-5
   # every method still covers every year in the pool first
   h_pool <- f[f$basisOfRecord != "LIVING_SPECIMEN", ]
   n_years <- length(unique(substr(h_pool$eventDate, 1, 4)))
-  for (sel in list(by_gbif, by_spatial, by_recent, r1)) {
+  for (sel in list(by_gbif, by_spatial, r1)) {
     expect_equal(length(unique(substr(sel$eventDate[sel$basisOfRecord != "LIVING_SPECIMEN"], 1, 4))), n_years)
   }
-  # "recent": the record kept for each year is that year's latest
-  rec_h <- by_recent[by_recent$basisOfRecord != "LIVING_SPECIMEN", ]
-  latest_2023 <- max(gbif_parse_date(h_pool$eventDate[substr(h_pool$eventDate, 1, 4) == "2023"]), na.rm = TRUE)
-  expect_true(latest_2023 %in% gbif_parse_date(rec_h$eventDate))
-
   # end to end: gbif_gather with a date range honours the method
   range <- as.Date(c("1900-01-01", "2030-12-31"))
   g_gbif <- gbif_gather(3153619, limit = 60, date_range = range, method = "gbif", pool = pool)
@@ -437,4 +433,38 @@ test_that("a date filter no longer overrides the reference-selection method (M-5
 test_that("gbif_gather reports the number of records asked for (L-5)", {
   g <- gbif_gather(3153619, limit = 100, pool = pool)
   expect_equal(g$limit, 100)
+})
+
+
+# --- T-10: spatially spread is the default, and it is reproducible --------------------
+
+test_that("spatially spread selection returns the same records every time, whatever the RNG state (T-10)", {
+  f <- gbif_apply_filters(pool, taxon_name = TAXON)$data
+  set.seed(1);   a <- gbif_select_records(f, limit = 200, method = "spatial")
+  set.seed(999); b <- gbif_select_records(f, limit = 200, method = "spatial")
+  expect_identical(a$gbifID, b$gbifID)
+
+  # end to end from the same downloaded pool, as two separate sessions would get it
+  set.seed(1); g1 <- gbif_gather(3153619, limit = 200, method = "spatial", pool = pool, taxon_name = TAXON)
+  set.seed(2); g2 <- gbif_gather(3153619, limit = 200, method = "spatial", pool = pool, taxon_name = TAXON)
+  expect_identical(g1$data, g2$data)
+  expect_equal(g1$mode, "advanced")
+
+  # with a date filter (one record per year first) it is still the same every time
+  range <- as.Date(c("1900-01-01", "2030-12-31"))
+  set.seed(3); d1 <- gbif_gather(3153619, limit = 60, date_range = range, method = "spatial", pool = pool)
+  set.seed(4); d2 <- gbif_gather(3153619, limit = 60, date_range = range, method = "spatial", pool = pool)
+  expect_identical(d1$data, d2$data)
+
+  # GBIF order is reproducible too; random is the one method that is not
+  expect_identical(gbif_select_records(f, 200, "gbif")$gbifID, gbif_select_records(f, 200, "gbif")$gbifID)
+  set.seed(1); r1 <- gbif_select_records(f, 200, "random"); set.seed(2); r2 <- gbif_select_records(f, 200, "random")
+  expect_false(identical(r1$gbifID, r2$gbifID))
+})
+
+test_that("the default reference selection is spatially spread and it is a pool download (T-10)", {
+  expect_identical(GBIF_DEFAULT_SELECTION, "spatial")
+  expect_true(GBIF_DEFAULT_SELECTION %in% eval(formals(gbif_select_records)$method))
+  expect_false(gbif_is_standard_request(method = GBIF_DEFAULT_SELECTION))
+  expect_true(gbif_is_standard_request(method = "gbif"))        # GBIF order is still the fast, exact download
 })

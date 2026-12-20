@@ -76,19 +76,20 @@ controlsModuleUI <- function(id) {
                 # Add tooltip and info icon to the accordion header
                 title = bslib::tooltip(
                   tags$span("Advanced options ", icon("circle-info", class = "ms-1 text-muted", style = "font-size: 0.85em;")),
-                  paste("Two kinds of option. The 'Download pool' options change how records are requested:",
-                        "with none set, the app asks GBIF for exactly the number on the slider (living specimens first,",
-                        "then reference records in GBIF's order), the fastest download. A date filter, excluding iNaturalist,",
-                        "or a selection method other than GBIF order downloads a larger pool that is filtered and sampled",
-                        "in the app, which is slower. The 'Name checks' apply to the records in either case and do not",
-                        "change how the download is made.")
+                  paste("Two kinds of option. The 'Download pool' options decide how records are requested.",
+                        "By default the app downloads a pool larger than the slider and picks reference records spread",
+                        "across the taxon's range. Random selection, a date filter and excluding iNaturalist use the same pool.",
+                        "Choosing GBIF order with no other pool option asks GBIF for exactly the number on the slider",
+                        "(living specimens first, then reference records in GBIF's order), the fastest download.",
+                        "The 'Name checks' apply to the records in either case and do not change how the download is made.")
                 ),
                 value = "panel_gbif_advanced",
 
-                # Options that change HOW the download is made. Any of these
-                # switches from the exact (standard) download to the oversampled
-                # pool that is filtered and sampled in the app; see
-                # gbif_is_standard_request() in R/gbif_functions.R (#65).
+                # Options that change HOW the download is made. The default
+                # (spatially spread) and every option here except "GBIF order"
+                # use the oversampled pool that is filtered and sampled in the
+                # app; "GBIF order" alone is the exact (standard) download. See
+                # gbif_is_standard_request() in R/gbif_functions.R (#65, T-10).
                 tags$div(class = "gbif-option-group", "Download pool"),
 
                 bslib::tooltip(
@@ -122,39 +123,37 @@ controlsModuleUI <- function(id) {
 
                 # One tooltip per choice (#66). Living specimens (G) are always
                 # taken first whatever the method; it only decides the H records.
+                # The selected choice is GBIF_DEFAULT_SELECTION (T-10, #72).
                 radioButtons(
                   ns("reference_selection"),
                   label = bslib::tooltip(
                     tags$span("Reference record selection", gbif_info_icon()),
                     paste("How reference (H) records are chosen. Living specimens (G) are always taken first,",
-                          "up to the slider. Any choice other than GBIF order uses the larger download pool.")
+                          "up to the slider. Spatially spread and random pick from a download pool larger than",
+                          "the slider; GBIF order requests only what the slider needs.")
                   ),
                   choiceNames = list(
                     gbif_choice_label(
-                      "GBIF order (fastest)",
-                      paste("Requests only the records needed and keeps them in the order GBIF returns them.",
-                            "That order is GBIF's own and is not sorted by date, although for many taxa it is",
-                            "close to most-recent-first.")
+                      "Spatially spread",
+                      paste("Downloads a pool larger than the slider, then picks reference records as far apart",
+                            "from each other as possible, starting from the most recent, so the set covers the",
+                            "taxon's range rather than its best-sampled corner. The same taxon and settings give",
+                            "the same records each time, until GBIF's own data change.")
                     ),
                     gbif_choice_label(
-                      "Most recent first",
-                      paste("Downloads the larger pool, then keeps the reference records with the latest event",
-                            "dates (day precision; undated records last). Usually overlaps heavily with GBIF order",
-                            "but is not identical, and takes about twice as long.")
+                      "GBIF order (fastest)",
+                      paste("Requests only the records needed and keeps them in the order GBIF returns them:",
+                            "newest year first and, within a year, from January onward. Repeatable, but for a",
+                            "well-recorded taxon this is the first months of the current year, not the most",
+                            "recent records.")
                     ),
                     gbif_choice_label(
                       "Random",
                       "Downloads the larger pool and takes a random sample of the reference records. Differs on every run."
-                    ),
-                    gbif_choice_label(
-                      "Spatially spread",
-                      paste("Downloads the larger pool, then picks reference records as far apart from each other",
-                            "as possible, starting from the most recent, so the set covers the taxon's range",
-                            "rather than its best-sampled corner.")
                     )
                   ),
-                  choiceValues = c("gbif", "recent", "random", "spatial"),
-                  selected = "gbif"
+                  choiceValues = c("spatial", "gbif", "random"),
+                  selected = GBIF_DEFAULT_SELECTION
                 ),
 
                 # Checks applied to the downloaded records in EITHER mode. They do
@@ -471,11 +470,11 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
             if (identical(loaded$mode, "standard")) {
               # requested = the slider; retrieved = what GBIF returned after the
               # name checks, which is fewer when GBIF runs out (audit L-5)
-              sprintf("Loaded: %s G / %s H (standard download, %s records requested, %s retrieved)",
+              sprintf("Loaded: %s G / %s H (GBIF-order download, %s records requested, %s retrieved)",
                       format_count(loaded$n_g), format_count(loaded$n_h),
                       format_count(loaded$limit), format_count(loaded$steps$raw))
             } else {
-              sprintf("Loaded: %s G / %s H (advanced download, from %s records after filters)",
+              sprintf("Loaded: %s G / %s H (pool download, from %s records after filters)",
                       format_count(loaded$n_g), format_count(loaded$n_h),
                       format_count(loaded$steps[[length(loaded$steps) - 1]]))
             }
@@ -503,7 +502,7 @@ controlsModuleServer <- function(id, analysis_data, selected_points) {
         return()
       }
       date_range <- active_date_range()
-      method <- if (is.null(input$reference_selection)) "gbif" else input$reference_selection
+      method <- if (is.null(input$reference_selection)) GBIF_DEFAULT_SELECTION else input$reference_selection
       standard <- gbif_is_standard_request(isTRUE(input$exclude_inat), date_range, method)
 
       # The cached raw pool is only reusable for a request that would download

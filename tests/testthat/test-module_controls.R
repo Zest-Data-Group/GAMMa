@@ -32,7 +32,7 @@ test_that("taxon selectors resolve the accepted GBIF taxon key", {
   })
 })
 
-test_that("a default request runs the standard (exact) download and reports it", {
+test_that("a GBIF-order request runs the standard (exact) download and reports it", {
   mock_gbif()
   analysis_data <- reactiveVal(data.frame()); selected_points <- reactiveVal(numeric(0))
   testServer(controlsModuleServer, args = list(analysis_data = analysis_data, selected_points = selected_points), {
@@ -46,8 +46,8 @@ test_that("a default request runs the standard (exact) download and reports it",
     # the mock cannot top up, so what survives the name-match filter is loaded
     expect_equal(nrow(analysis_data()), nrow(gbif_apply_filters(pool[1:100, ], taxon_name = "Magnolia fraseri")$data))
     expect_equal(sum(analysis_data()$`Current Germplasm Type` == "G"), 9)
-    # any advanced option switches to the pool download
-    session$setInputs(reference_selection = "recent")
+    # any other selection method switches to the pool download
+    session$setInputs(reference_selection = "spatial")
     session$setInputs(loadGBIF = 2); session$setInputs(confirmLoadGBIF = 1)
     expect_equal(last_gather()$mode, "advanced")
     expect_true(startsWith(gbif_cache()$key, "advanced|"))
@@ -61,7 +61,7 @@ test_that("gather loads a G-first dataset into analysis_data and records honest 
     testServer(controlsModuleServer, args = list(analysis_data = analysis_data, selected_points = selected_points), {
       select_magnolia_fraseri(session)
       session$setInputs(gbif_limit = 150, apply_date_filter = FALSE, exclude_inat = FALSE,
-                        include_synonyms = FALSE, reference_selection = "recent", require_name_match = TRUE)
+                        include_synonyms = FALSE, reference_selection = "spatial", require_name_match = TRUE)
       session$setInputs(loadGBIF = 1)
       d <- analysis_data()
       expect_equal(nrow(d), 150)
@@ -232,7 +232,7 @@ test_that("cancelling a GBIF overwrite leaves the sidebar describing what is loa
   testServer(controlsModuleServer, args = list(analysis_data = analysis_data, selected_points = selected_points), {
     select_magnolia_fraseri(session)
     session$setInputs(gbif_limit = 150, apply_date_filter = FALSE, exclude_inat = FALSE,
-                      include_synonyms = FALSE, reference_selection = "recent", require_name_match = TRUE)
+                      include_synonyms = FALSE, reference_selection = "spatial", require_name_match = TRUE)
     session$setInputs(loadGBIF = 1)
     first <- last_gather()
     expect_equal(nrow(analysis_data()), 150)
@@ -253,4 +253,37 @@ test_that("cancelling a GBIF overwrite leaves the sidebar describing what is loa
     expect_equal(last_gather()$steps$selected, 50)
     expect_null(pending_gather())
   })
+})
+
+
+# --- T-10: spatially spread default, reproducible between sessions -------------------
+
+test_that("the sidebar offers GBIF order, random and spatially spread, with spread selected (T-10)", {
+  ui <- as.character(controlsModuleUI("x"))
+  expect_false(grepl("Most recent first", ui, fixed = TRUE))
+  expect_false(grepl('value="recent"', ui, fixed = TRUE))
+  for (v in c("gbif", "random", "spatial")) expect_true(grepl(sprintf('value="%s"', v), ui, fixed = TRUE))
+  expect_true(grepl('value="spatial"[^>]*checked', ui))
+  expect_false(grepl('value="gbif"[^>]*checked', ui))
+})
+
+test_that("a gather with no selection made is spatially spread, and a new session gets the same records (T-10)", {
+  mock_gbif()
+  one_session <- function() {
+    analysis_data <- reactiveVal(data.frame()); selected_points <- reactiveVal(numeric(0))
+    loaded <- NULL
+    testServer(controlsModuleServer, args = list(analysis_data = analysis_data, selected_points = selected_points), {
+      select_magnolia_fraseri(session)
+      session$setInputs(gbif_limit = 100, loadGBIF = 1)          # reference_selection never set
+      expect_equal(last_gather()$mode, "advanced")
+      loaded <<- analysis_data()
+    })
+    loaded
+  }
+  set.seed(11); first <- one_session()
+  set.seed(22); second <- one_session()
+  expected <- gbif_gather(3153619, limit = 100, method = "spatial", pool = pool, taxon_name = "Magnolia fraseri")$data
+  expect_equal(nrow(first), 100)
+  expect_identical(first$`Accession Number`, expected$`Accession Number`)
+  expect_identical(first[, c("Accession Number", "Latitude", "Longitude")], second[, c("Accession Number", "Latitude", "Longitude")])
 })

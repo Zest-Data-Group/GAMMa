@@ -10,8 +10,8 @@ Gap Analysis. Load records from either source below — they can be combined.
   occurrences, then click **Gather GBIF Occurrences**. *Advanced options*
   let you filter by event date, drop iNaturalist records, include taxonomic
   synonyms, relax the scientific-name check, or choose how reference
-  records are picked (most recent, random, or spatially spread across the
-  range).
+  records are picked (spatially spread across the range by default, in
+  GBIF's order, or at random).
 - **Custom Data** — upload your own specimen records as CSV or Excel.
   See **View format requirements** for the expected columns.
 

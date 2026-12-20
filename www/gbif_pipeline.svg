@@ -25,19 +25,19 @@
 
   <!-- 2. decision -->
   <polygon class="gp-dec" points="430,84 640,140 430,196 220,140"/>
-  <text class="gp-t gp-h" x="430" y="128" text-anchor="middle">Any “Download pool” option set?</text>
-  <text class="gp-s" x="430" y="146" text-anchor="middle">date filter · exclude iNaturalist ·</text>
-  <text class="gp-s" x="430" y="162" text-anchor="middle">reference selection other than GBIF order</text>
+  <text class="gp-t gp-h" x="430" y="128" text-anchor="middle">Does the request need a download pool?</text>
+  <text class="gp-s" x="430" y="146" text-anchor="middle">spatially spread (the default) or random selection ·</text>
+  <text class="gp-s" x="430" y="162" text-anchor="middle">date filter · exclude iNaturalist</text>
 
   <!-- edges from decision -->
   <path class="gp-edge" d="M220,140 L120,140 L120,232"/>
-  <text class="gp-lbl" x="128" y="158">No — standard</text>
+  <text class="gp-lbl" x="128" y="158">No — GBIF order</text>
   <path class="gp-edge" d="M640,140 L740,140 L740,232"/>
-  <text class="gp-lbl" x="648" y="158">Yes — advanced</text>
+  <text class="gp-lbl" x="648" y="158">Yes — pool</text>
 
   <!-- 3a. standard -->
   <rect class="gp-box gp-std" x="20" y="234" width="320" height="118"/>
-  <text class="gp-t gp-h" x="180" y="256" text-anchor="middle">Standard download (fastest)</text>
+  <text class="gp-t gp-h" x="180" y="256" text-anchor="middle">GBIF-order download (fastest)</text>
   <text class="gp-s" x="32" y="278">1. All living specimens, up to the slider</text>
   <text class="gp-s" x="32" y="296">2. Reference records for the shortfall, in GBIF’s order</text>
   <text class="gp-s" x="32" y="314">Exactly the slider count is requested. Name checks run</text>
@@ -45,7 +45,7 @@
 
   <!-- 3b. advanced -->
   <rect class="gp-box gp-adv" x="540" y="234" width="300" height="118"/>
-  <text class="gp-t gp-h" x="690" y="256" text-anchor="middle">Advanced download (slower)</text>
+  <text class="gp-t gp-h" x="690" y="256" text-anchor="middle">Pool download (the default)</text>
   <text class="gp-s" x="552" y="278">1. Living specimens, up to 2× the slider</text>
   <text class="gp-s" x="552" y="296">2. An unfiltered pool, up to 5× the slider</text>
   <text class="gp-s" x="552" y="314">(each capped at 2,000; date filter applied by GBIF).</text>
